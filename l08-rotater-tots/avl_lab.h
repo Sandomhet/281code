@@ -211,17 +211,25 @@ AVL::Node* AVL::insert_node(AVL::Node* node, int datum) {
         node->left = insert_node(node->left, datum);
         node->fix_height(); // remember to fix the height of a node after modifying its children
 
-        // YOUR CODE HERE
-        // YOUR CODE HERE
-        // YOUR CODE HERE
+        if (node->balance() > 1) {
+            // left-right case: straighten the left child first
+            if (node->left->balance() < 0) {
+                node->left = rotate_left(node->left);
+            }
+            node = rotate_right(node);
+        }
     }
     else {
         node->right = insert_node(node->right, datum);
         node->fix_height(); // remember to fix the height of a node after modifying its children
 
-        // YOUR CODE HERE
-        // YOUR CODE HERE
-        // YOUR CODE HERE
+        if (node->balance() < -1) {
+            // right-left case: straighten the right child first
+            if (node->right->balance() > 0) {
+                node->right = rotate_right(node->right);
+            }
+            node = rotate_left(node);
+        }
     }
     return node;
 }
@@ -230,30 +238,24 @@ AVL::Node* AVL::insert_node(AVL::Node* node, int datum) {
 // (remember to update the heights of nodes!)
 // you may assume that it has a right child
 AVL::Node* AVL::rotate_left(AVL::Node* node) {
-    // YOUR CODE HERE
-    // YOUR CODE HERE
-    // YOUR CODE HERE
-    // YOUR CODE HERE
-
-    // TODO: required for code to compile out of the box, please change return statement
-    // Please change return statement. 
-    // Your final return statement will not look like this.
-    return (size > 0 ? node : nullptr);
+    Node* new_root = node->right;
+    node->right = new_root->left;
+    new_root->left = node;
+    node->fix_height(); // node is now the child, so fix it first
+    new_root->fix_height();
+    return new_root;
 }
 
 // rotate_right performs a right rotation; it returns the new 'root' of the rotated subtree
 // (remember to update the heights of nodes!)
 // you may assume that it has a left child
 AVL::Node* AVL::rotate_right(AVL::Node* node) {
-    // YOUR CODE HERE
-    // YOUR CODE HERE
-    // YOUR CODE HERE
-    // YOUR CODE HERE
-
-    // TODO: required for code to compile out of the box.
-    // Please change return statement. 
-    // Your final return statement will not look like this.
-    return (size > 0 ? node : nullptr);
+    Node* new_root = node->left;
+    node->left = new_root->right;
+    new_root->right = node;
+    node->fix_height(); // node is now the child, so fix it first
+    new_root->fix_height();
+    return new_root;
 }
 
 AVL::~AVL() {
