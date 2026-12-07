@@ -121,38 +121,25 @@ vector<size_t> fastTour() {
     }
 
     // 2-opt, keeping tour[0] == 0. Each pass is O(n^2)
-    // for (int pass = 0; pass < maxPasses; ++pass) {
-        // bool improved = false;
-        for (size_t i = 0; i + 2 < n; ++i) {
-            size_t a = tour[i], b = tour[i + 1];
-            double dab = edge[i];
-            for (size_t j = i + 2; j < n; ++j) {
-                size_t c = tour[j], d = tour[j + 1 < n ? j + 1 : 0];
-                if (d == a) continue;
-                // Can't improve even if dist(b, d) == 0; compared squared to skip a sqrt.
-                double dcd = edge[j], lim = dab + dcd;
-                double dx = double(cages[a].x) - double(cages[c].x);
-                double dy = double(cages[a].y) - double(cages[c].y);
-                double dac2 = dx * dx + dy * dy;
-                if (dac2 >= lim * lim)
-                    continue;
-                double dac = sqrt(dac2), dbd = dist(b, d);
-                if (dac + dbd < dab + dcd - 1e-9) {
-                    reverse(tour.begin() + static_cast<ptrdiff_t>(i + 1),
-                            tour.begin() + static_cast<ptrdiff_t>(j + 1));
-                    reverse(edge.begin() + static_cast<ptrdiff_t>(i + 1),
-                            edge.begin() + static_cast<ptrdiff_t>(j));
-                    edge[i] = dac;
-                    edge[j] = dbd;
-                    // improved = true;
-                    b = c;
-                    dab = dac;
-                }
+    for (size_t i = 0; i + 2 < n; ++i) {
+        size_t a = tour[i], b = tour[i + 1];
+        double dab = edge[i];
+        for (size_t j = i + 2; j < n; ++j) {
+            size_t c = tour[j], d = tour[j + 1 < n ? j + 1 : 0];
+            if (d == a) continue;
+            double dcd = edge[j], dac = dist(a, c);
+            if (dac >= dab + dcd) continue;  // can't improve even if dist(b, d) == 0
+            double dbd = dist(b, d);
+            if (dac + dbd < dab + dcd - 1e-9) {
+                reverse(tour.begin() + static_cast<ptrdiff_t>(i + 1), tour.begin() + static_cast<ptrdiff_t>(j + 1));
+                reverse(edge.begin() + static_cast<ptrdiff_t>(i + 1), edge.begin() + static_cast<ptrdiff_t>(j));
+                edge[i] = dac;
+                edge[j] = dbd;
+                b = c;
+                dab = dac;
             }
         }
-    //     if (!improved)
-    //         break;
-    // }
+    }
     return tour;
 }
 
