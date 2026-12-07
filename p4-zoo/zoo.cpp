@@ -6,7 +6,6 @@
 #include <iomanip>
 #include <iostream>
 #include <limits>
-#include <random>
 #include <string>
 #include <vector>
 
@@ -28,8 +27,8 @@ struct Cage {
 vector<Cage> cages;
 
 double dist(size_t a, size_t b) {
-    double dx = double(cages[a].x) - double(cages[b].x);
-    double dy = double(cages[a].y) - double(cages[b].y);
+    double dx = cages[a].x - cages[b].x;
+    double dy = cages[a].y - cages[b].y;
     return sqrt(dx * dx + dy * dy);
 }
 
@@ -38,8 +37,8 @@ double distSqMST(size_t a, size_t b) {
     Area p = cages[a].area, q = cages[b].area;
     if ((p == Area::Wild && q == Area::Other) || (p == Area::Other && q == Area::Wild))
         return INF;
-    double dx = double(cages[a].x) - double(cages[b].x);
-    double dy = double(cages[a].y) - double(cages[b].y);
+    double dx = cages[a].x - cages[b].x;
+    double dy = cages[a].y - cages[b].y;
     return dx * dx + dy * dy;
 }
 
@@ -94,61 +93,71 @@ double tourLength(const vector<size_t> &tour) {
     return len;
 }
 
-// order: permutation of vertices with order[0] == 0, inserted in that order.
-vector<size_t> fastTour(const vector<size_t> &order, int maxPasses) {
+vector<size_t> fastTour() {
     size_t n = cages.size();
+    vector<size_t> tour = {0, 1, 2};
+    vector<double> edge = {dist(tour[0], tour[1]), dist(tour[1], tour[2]), dist(tour[2], tour[0])};
+
     // Arbitrary insertion: O(n^2).
-    vector<size_t> tour(order.begin(), order.begin() + 3);
-    for (size_t idx = 3; idx < n; ++idx) {
-        size_t k = order[idx];
+    for (size_t k = 3; k < n; ++k) {
+        size_t sz = tour.size();
         size_t bestPos = 0;
-        double bestCost = INF;
-        for (size_t i = 0; i < tour.size(); ++i) {
-            size_t a = tour[i], b = tour[(i + 1) % tour.size()];
-            double c = dist(a, k) + dist(k, b) - dist(a, b);
+        double bestCost = INF, bestIn = 0, bestOut = 0;
+        double dIn = dist(tour[0], k);  // dist(a, k); equals last edge's dist(k, b)
+        for (size_t i = 0; i < sz; ++i) {
+            double dOut = dist(k, i + 1 < sz ? tour[i + 1] : tour[0]);
+            double c = dIn + dOut - edge[i];
             if (c < bestCost) {
                 bestCost = c;
                 bestPos = i + 1;
+                bestIn = dIn;
+                bestOut = dOut;
             }
+            dIn = dOut;
         }
         tour.insert(tour.begin() + static_cast<ptrdiff_t>(bestPos), k);
+        edge[bestPos - 1] = bestIn;
+        edge.insert(edge.begin() + static_cast<ptrdiff_t>(bestPos), bestOut);
     }
 
-    // 2-opt, keeping tour[0] == 0. Each pass is O(n^2); passes are capped.
-    for (int pass = 0; pass < maxPasses; ++pass) {
-        bool improved = false;
+    // 2-opt, keeping tour[0] == 0. Each pass is O(n^2)
+    // for (int pass = 0; pass < maxPasses; ++pass) {
+        // bool improved = false;
         for (size_t i = 0; i + 2 < n; ++i) {
             size_t a = tour[i], b = tour[i + 1];
-            double dab = dist(a, b);
+            double dab = edge[i];
             for (size_t j = i + 2; j < n; ++j) {
-                size_t c = tour[j], d = tour[(j + 1) % n];
-                if (d == a)
+                size_t c = tour[j], d = tour[j + 1 < n ? j + 1 : 0];
+                if (d == a) continue;
+                // Can't improve even if dist(b, d) == 0; compared squared to skip a sqrt.
+                double dcd = edge[j], lim = dab + dcd;
+                double dx = double(cages[a].x) - double(cages[c].x);
+                double dy = double(cages[a].y) - double(cages[c].y);
+                double dac2 = dx * dx + dy * dy;
+                if (dac2 >= lim * lim)
                     continue;
-                if (dist(a, c) + dist(b, d) < dab + dist(c, d) - 1e-9) {
+                double dac = sqrt(dac2), dbd = dist(b, d);
+                if (dac + dbd < dab + dcd - 1e-9) {
                     reverse(tour.begin() + static_cast<ptrdiff_t>(i + 1),
                             tour.begin() + static_cast<ptrdiff_t>(j + 1));
-                    improved = true;
-                    b = tour[i + 1];
-                    dab = dist(a, b);
+                    reverse(edge.begin() + static_cast<ptrdiff_t>(i + 1),
+                            edge.begin() + static_cast<ptrdiff_t>(j));
+                    edge[i] = dac;
+                    edge[j] = dbd;
+                    // improved = true;
+                    b = c;
+                    dab = dac;
                 }
             }
         }
-        if (!improved)
-            break;
-    }
+    //     if (!improved)
+    //         break;
+    // }
     return tour;
 }
 
-vector<size_t> identity() {
-    vector<size_t> order(cages.size());
-    for (size_t i = 0; i < order.size(); ++i)
-        order[i] = i;
-    return order;
-}
-
 void runFAST() {
-    // shortcut: fixed 2-opt pass cap instead of a time budget, raise if the autograder allows.
-    vector<size_t> tour = fastTour(identity(), 5);
+    vector<size_t> tour = fastTour();
     printTour(tourLength(tour), tour);
 }
 
@@ -159,19 +168,9 @@ class OptTSP {
         for (size_t i = 0; i < n; ++i)
             for (size_t j = 0; j < n; ++j)
                 d[i][j] = dist(i, j);
-        // A tight starting bound prunes far more: keep the best of many restarts.
-        vector<size_t> order = identity();
-        bestLen = INF;
-        mt19937 rng(281);
-        for (int r = 0; r < 200; ++r) {
-            vector<size_t> t = fastTour(order, 1000);
-            double len = tourLength(t);
-            if (len < bestLen) {
-                bestLen = len;
-                best = t;
-            }
-            shuffle(order.begin() + 1, order.end(), rng);
-        }
+
+        best = fastTour();
+        bestLen = tourLength(best);
         path = best;
     }
 
@@ -191,16 +190,14 @@ class OptTSP {
     // MST of path[k..n) plus the two cheapest arms back to the fixed ends.
     bool promising(size_t k) {
         size_t m = n - k;
-        if (m < 5)
-            return true;
+        if (m < 5) return true;
         double arm1 = INF, arm2 = INF;
         for (size_t i = k; i < n; ++i) {
             arm1 = min(arm1, d[path[0]][path[i]]);
             arm2 = min(arm2, d[path[k - 1]][path[i]]);
         }
         double bound = cur + arm1 + arm2;
-        if (bound >= bestLen)
-            return false;
+        if (bound >= bestLen) return false;
 
         key.assign(m, INF);
         inTree.assign(m, false);
@@ -224,17 +221,6 @@ class OptTSP {
         return true;
     }
 
-    // True if reversing some path[i+1..k-1] gives a strictly shorter prefix
-    // with the same vertex set and ends, so this branch can never be optimal.
-    bool shorterByReversal(size_t k) const {
-        size_t b = path[k - 1], c = path[k];
-        double dbc = d[b][c];
-        for (size_t i = 0; i + 2 < k; ++i)
-            if (d[path[i]][b] + d[path[i + 1]][c] < d[path[i]][path[i + 1]] + dbc - 1e-9)
-                return true;
-        return false;
-    }
-
     void genPerms(size_t k) {
         if (k == n) {
             double total = cur + d[path[n - 1]][path[0]];
@@ -244,14 +230,12 @@ class OptTSP {
             }
             return;
         }
-        if (!promising(k))
-            return;
+        if (!promising(k)) return;
         for (size_t i = k; i < n; ++i) {
             swap(path[k], path[i]);
             double step = d[path[k - 1]][path[k]];
             cur += step;
-            if (cur < bestLen && !shorterByReversal(k))
-                genPerms(k + 1);
+            if (cur < bestLen) genPerms(k + 1);
             cur -= step;
             swap(path[k], path[i]);
         }
@@ -265,7 +249,7 @@ void printHelp(const char *prog) {
          << "  -h, --help   print this message\n";
 }
 
-}  // namespace
+}
 
 int main(int argc, char *argv[]) {
     ios_base::sync_with_stdio(false);
